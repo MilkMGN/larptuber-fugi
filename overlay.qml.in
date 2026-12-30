@@ -1,0 +1,55 @@
+import QtQuick
+import QtQuick.Window
+import QtWebEngine
+import org.kde.layershell 1.0 as LayerShell
+Window {
+    id: root
+    visible: false
+    color: "transparent"
+    flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.Tool
+    LayerShell.Window.scope: "larptuber"
+    LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    LayerShell.Window.exclusionZone: -1
+    LayerShell.Window.activateOnShow: false
+    LayerShell.Window.screen: larptuberScreen
+    LayerShell.Window.wantsToBeOnActiveScreen: false
+    WebEngineView {
+        id: view
+        width: Math.min(Math.max(1, parent.width - 2*liveLayout.side_margin), liveLayout.width)
+        height: Math.min(Math.max(1, parent.height - 2*liveLayout.vertical_margin), liveLayout.height)
+        x: liveLayout.horizontal === "left" ? liveLayout.side_margin : liveLayout.horizontal === "center" ? (parent.width-width)/2 : parent.width-width-liveLayout.side_margin
+        y: liveLayout.vertical === "top" ? liveLayout.vertical_margin : parent.height-height-liveLayout.vertical_margin
+        property string contentHorizontal: liveLayout.horizontal
+        property string contentVertical: liveLayout.vertical
+        function applyContentAlignment() {
+            const horizontal = contentHorizontal === "left" ? "flex-start" : contentHorizontal === "center" ? "center" : "flex-end"
+            const vertical = contentVertical === "top" ? "flex-start" : "flex-end"
+            const css = "div.flex.h-screen:has(> div.flex.max-h-full.max-w-full) { justify-content: " + horizontal + " !important; align-items: " + vertical + " !important; }"
+            const js = "(function(){if(location.origin!=='https://reactive.fugi.tech')return; let s=document.getElementById('larptuber-edge-alignment'); if(!s){s=document.createElement('style');s.id='larptuber-edge-alignment';document.head.appendChild(s);}s.textContent=" + JSON.stringify(css) + ";})()"
+            view.runJavaScript(js)
+        }
+        onContentHorizontalChanged: applyContentAlignment()
+        onContentVerticalChanged: applyContentAlignment()
+        backgroundColor: "transparent"
+        opacity: liveLayout.opacity
+        focus: false
+        profile: WebEngineProfile { offTheRecord: true }
+        url: SOURCE_URL
+        settings.playbackRequiresUserGesture: false
+        onLoadingChanged: function(info) {
+            console.warn("Larptuber: page load status", info.status)
+            if (info.status === WebEngineView.LoadSucceededStatus) applyContentAlignment()
+        }
+        onJavaScriptConsoleMessage: function(level,message,line,source) {
+            if(level >= WebEngineView.ErrorMessageLevel) console.warn("Larptuber: browser error")
+        }
+        onNewWindowRequested: function(request) { /* Ignore popup requests. */ }
+    }
+    Component.onCompleted: {
+        console.warn("Larptuber: overlay ready")
+        visible=true
+    }
+}
+

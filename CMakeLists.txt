@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(Larptuber LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick WebEngineQuick)
+add_executable(larptuber-host host.cpp)
+target_link_libraries(larptuber-host PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::WebEngineQuick)
