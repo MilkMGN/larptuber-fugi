@@ -1,14 +1,32 @@
-name: Build experimental prerelease
+name: Build Larptuber release
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - '.github/workflows/prerelease.yml'
+      - 'windows.py'
+      - 'overlay_windows.qml.in'
+      - 'host.cpp'
+      - 'requirements-windows.txt'
 permissions:
   contents: read
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel superseded first alpha build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          status=$(gh run view 52763747728 --json status --jq .status)
+          if [ "$status" != completed ]; then gh run cancel 52763747728 || true; fi
   linux:
+    needs: prepare
     runs-on: ubuntu-latest
     container: fedora:45
     steps:
@@ -34,6 +52,7 @@ jobs:
           path: larptuber-linux-fedora45-x86_64.tar.gz
           if-no-files-found: error
   windows:
+    needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,7 +92,7 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      - name: Publish tested prerelease
+      - name: Publish v1.0 release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -81,9 +100,9 @@ jobs:
         run: |
           cd release
           sha256sum larptuber-linux-fedora45-x86_64.tar.gz larptuber-windows-x64.zip > SHA256SUMS.txt
-          tag=v0.1.0-alpha.1
+          tag=v1.0
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite published assets."
             exit 1
           fi
-          gh release create "$tag" --target "$COMMIT" --prerelease --title "Larptuber v0.1.0-alpha.1" --notes "Experimental first build. Linux: tested on KDE Plasma/Wayland; Fedora 45-compatible x86-64 package requires matching Qt dependencies. Windows: x64 packaged startup smoke-tested only; actual Fugi/Discord connection, transparency and multi-monitor behavior remain unverified. Extract the archive; follow README. Your Fugi browser source is configured locally and never included." larptuber-linux-fedora45-x86_64.tar.gz larptuber-windows-x64.zip SHA256SUMS.txt
+          gh release create "$tag" --target "$COMMIT" --title "Larptuber v1.0" --notes "First release. Linux: tested on KDE Plasma/Wayland; Fedora 45-compatible x86-64 package requires matching Qt dependencies. Windows: experimental x64 build, packaged startup smoke-tested only; actual Fugi/Discord connection, transparency and multi-monitor behavior remain unverified. Extract the archive; follow README. Your Fugi browser source is configured locally and never included." larptuber-linux-fedora45-x86_64.tar.gz larptuber-windows-x64.zip SHA256SUMS.txt
